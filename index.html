@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <!-- Bump this every time you publish a change. Open portals compare it to
        the live file and offer a one-click reload when they're out of date. -->
-  <meta name="portal-version" content="2026-12-02c">
+  <meta name="portal-version" content="2026-12-02d">
   <title>Class Reporting Portal</title>
   <link rel="icon" type="image/png" href="https://i.imgur.com/YkhiJRe.png">
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -130,6 +130,10 @@
     .faq-box .faq-answer p { margin: 0 0 8px; text-align: left; font-size: 14px; }
     .faq-box .faq-answer p:last-child { margin-bottom: 0; }
     .faq-box .faq-close-row { text-align: center; margin-top: 14px; }
+    .modal-box.seq-box { max-width: 460px; }
+    .seq-box .choice-list { margin-top: 0; }
+    .seq-box .choice-list button { margin-top: 0; }
+    .seq-handoff-note { margin-top: 12px; padding: 10px 12px; border-radius: 6px; background: var(--accent-soft); border: 1px solid var(--accent); font-size: 14px; }
   </style>
 </head>
 <body>
@@ -198,6 +202,9 @@
       <button type="button" data-value="late_cancel">Late cancel / dismissed</button>
     </div>
     <input type="hidden" id="outcome" required>
+    <div id="seqHandoffNote" class="seq-handoff-note hidden">
+      No report needed yet. On a sequential team, only the person who works on the transcript last reports. If class ends during your segment, come back and report then.
+    </div>
 
     <input type="hidden" id="lateCancelReason">
 
@@ -293,6 +300,18 @@
     </div>
   </div>
 
+  <div id="seqModalOverlay" class="modal-overlay hidden">
+    <div class="modal-box seq-box" role="dialog">
+      <p class="reason-question"><strong>This is a sequentially teamed class.</strong></p>
+      <p class="reason-hint">Only the person who works on the transcript last reports. Is class over, and were you the last one on it?</p>
+      <div class="choice-list">
+        <button type="button" id="seqYesBtn">Yes, class is over and I was last</button>
+        <button type="button" id="seqNoBtn">No, I'm handing off to my teammate</button>
+      </div>
+      <button type="button" id="seqModalCancel" class="link-btn">Cancel</button>
+    </div>
+  </div>
+
   <div id="faqModalOverlay" class="modal-overlay hidden">
     <div class="modal-box faq-box" role="dialog" aria-labelledby="faqTitle">
       <h3 id="faqTitle">Do I need to report this shift?</h3>
@@ -354,7 +373,7 @@
 </div>
 
 <script>
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw7kR9mGFWSn1gZlPp1P9n0d7NUVSy4pefFCSv9dYtiwNGvHXxbrnbNYe5aYklqXUPwMQ/exec';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbz2jI6uXBS7IQjQhWKuaG3-w32ji7L4WG6vLLg97a_Pbz6ErYQHVV5b-5AmhD59twOyGg/exec';
 
 let masterData = [];
 let clientOptions = [];
@@ -365,6 +384,7 @@ let currentSubmissionId = null;
 let dateIsAutoSet = true;
 let toggleRitNoteFromClient = function() {};
 let usedPortalToken = false; // true once a submission's Client/User/Job came from a successful token lookup
+let seqConfirmed = false;    // true once the transcriber confirms they're last on a sequential class
 
 // ===============================
 // NETWORK RELIABILITY HELPERS
@@ -386,8 +406,31 @@ function sanitizeMasterData(data) {
     client: d.client,
     student: d.student,
     job: d.job,
-    token: d.token || ''
+    token: d.token || '',
+    sequential: isSequentialValue(d.sequential)
   }));
+}
+
+// Master class list "Sequential" column: Y / Yes / TRUE (or a real true) all count.
+function isSequentialValue(v) {
+  if (v === true) return true;
+  const t = String(v == null ? '' : v).trim().toUpperCase();
+  return t === 'Y' || t === 'YES' || t === 'TRUE';
+}
+
+// Is the class currently filled in (by token or by dropdowns) a sequential one?
+function currentClassIsSequential() {
+  const row = masterData.find(d =>
+    d.client === el.client.value && d.student === el.student.value && d.job === el.job.value
+  );
+  return !!(row && row.sequential);
+}
+
+// The class changed, so any earlier "I was last" answer no longer applies.
+function resetSequentialState() {
+  seqConfirmed = false;
+  const note = document.getElementById('seqHandoffNote');
+  if (note) note.classList.add('hidden');
 }
 let masterDataReady = false;
 
@@ -462,7 +505,7 @@ function findTokenLocally(rawToken) {
   const matches = masterData.filter(d => (d.token || '').toString().trim().toUpperCase() === token);
   if (!matches.length) return null;
   if (matches.length > 1) return { found: false, ambiguous: true };
-  return { found: true, client: matches[0].client, student: matches[0].student, job: matches[0].job };
+  return { found: true, client: matches[0].client, student: matches[0].student, job: matches[0].job, sequential: matches[0].sequential };
 }
 
 // When the server finds a class the page's list doesn't have yet (a class
@@ -478,7 +521,8 @@ function ensureClassInMasterData(data, token) {
     client: data.client,
     student: data.student,
     job: data.job,
-    token: (token || '').trim()
+    token: (token || '').trim(),
+    sequential: isSequentialValue(data.sequential)
   });
   populateClients();
   fetchFreshMasterData(1);
@@ -598,6 +642,7 @@ function setDeliveryMode(mode) {
 // The outcome is only selected once a reason is picked; closing the popup
 // with Cancel leaves the previous selection exactly as it was.
 function selectOutcome(value) {
+  document.getElementById('seqHandoffNote').classList.add('hidden');
   document.querySelectorAll('#outcomeButtons button').forEach(b => {
     b.classList.toggle('active', b.dataset.value === value);
   });
@@ -650,6 +695,7 @@ function setTokenStatus(msg, color) {
 
 function applyTokenMatch(data) {
   usedPortalToken = true;
+  resetSequentialState();
 
   el.client.value = data.client;
   hideClientSuggestions();
@@ -1080,6 +1126,10 @@ document.addEventListener('DOMContentLoaded', function () {
         openReasonModal(); // outcome is applied once a reason is picked
         return;
       }
+      if (btn.dataset.value === 'attended' && currentClassIsSequential() && !seqConfirmed) {
+        openSeqModal(); // outcome is applied once they confirm they were last
+        return;
+      }
       selectOutcome(btn.dataset.value);
     });
   });
@@ -1091,6 +1141,35 @@ document.addEventListener('DOMContentLoaded', function () {
       closeReasonModal();
     });
   });
+
+  // ===============================
+  // SEQUENTIAL TEAM CHECK
+  // ===============================
+  // Classes marked Sequential in the master class list ask the transcriber
+  // to confirm class is over and they were last before "Transcription
+  // provided" is accepted. Answering "handing off" clears the outcome and
+  // shows a note, so nothing is submitted mid-class.
+  const seqOverlay = document.getElementById('seqModalOverlay');
+  window.openSeqModal = function () { seqOverlay.classList.remove('hidden'); };
+  function closeSeqModal() { seqOverlay.classList.add('hidden'); }
+  document.getElementById('seqYesBtn').addEventListener('click', () => {
+    seqConfirmed = true;
+    closeSeqModal();
+    selectOutcome('attended');
+  });
+  document.getElementById('seqNoBtn').addEventListener('click', () => {
+    closeSeqModal();
+    selectOutcome(''); // clears any outcome and hides the transcript section
+    document.getElementById('seqHandoffNote').classList.remove('hidden');
+  });
+  document.getElementById('seqModalCancel').addEventListener('click', closeSeqModal);
+  seqOverlay.addEventListener('click', (e) => { if (e.target === seqOverlay) closeSeqModal(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSeqModal(); });
+
+  // Any change of class means the question has to be asked again.
+  el.client.addEventListener('input', resetSequentialState);
+  el.student.addEventListener('change', resetSequentialState);
+  el.job.addEventListener('change', resetSequentialState);
 
   // ===============================
   // REPORTING FAQ POPUP
@@ -1139,6 +1218,10 @@ document.addEventListener('DOMContentLoaded', function () {
       return;
     }
     const isAttended = el.outcome.value === 'Attended';
+    if (isAttended && currentClassIsSequential() && !seqConfirmed) {
+      openSeqModal(); // class was switched to a sequential one after the outcome was picked
+      return;
+    }
     const deliveryMode = isAttended ? el.deliveryMode.value : '';
     if (isAttended && !deliveryMode) {
       alert('Please choose one of the transcript options before submitting.');
@@ -1208,6 +1291,7 @@ document.addEventListener('DOMContentLoaded', function () {
       outcome: el.outcome.value,
       manualEntry,
       viaPortalToken: usedPortalToken,
+      sequentialConfirmedLast: isAttended && currentClassIsSequential() && seqConfirmed,
       issues,
       lateCancelComment,
       lateCancelReason,
@@ -1268,6 +1352,7 @@ document.addEventListener('DOMContentLoaded', function () {
     reset(el.job);
     setTokenStatus('');
     usedPortalToken = false;
+    resetSequentialState();
     document.getElementById('manualSection').classList.add('hidden');
     hideResolvedJob();
     el.portalToken.value = '';
