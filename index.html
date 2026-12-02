@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <!-- Bump this every time you publish a change. Open portals compare it to
        the live file and offer a one-click reload when they're out of date. -->
-  <meta name="portal-version" content="2026-11-23a">
+  <meta name="portal-version" content="2026-12-02c">
   <title>Class Reporting Portal</title>
   <link rel="icon" type="image/png" href="https://i.imgur.com/YkhiJRe.png">
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -103,6 +103,33 @@
     .modal-box p.reason-hint { margin-bottom: 16px; font-size: 13px; color: var(--muted); }
     .reason-summary { margin-top: 12px; font-size: 14px; }
     .reason-summary .link-btn { margin-left: 8px; }
+    .faq-link-row { text-align: center; margin: 4px 0 6px; }
+    .faq-link {
+      display: inline-flex; align-items: center; gap: 7px; width: auto;
+      margin: 0; padding: 6px 14px 6px 8px; border: 1px solid var(--accent);
+      border-radius: 999px; background: var(--surface); color: var(--accent);
+      font-family: 'Manrope', sans-serif; font-size: 13px; font-weight: 600;
+      font-style: italic; text-transform: none; letter-spacing: 0; text-decoration: none;
+      cursor: pointer; transition: background 0.15s ease, color 0.15s ease;
+    }
+    .faq-link::before {
+      content: '?'; display: inline-flex; align-items: center; justify-content: center;
+      width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: #fff;
+      font-size: 12px; font-weight: 800; font-style: normal;
+    }
+    .faq-link:hover { background: var(--accent-soft); }
+    label .faq-link { margin-left: 10px; padding: 3px 10px 3px 5px; font-size: 12px; vertical-align: middle; }
+    label .faq-link::before { width: 16px; height: 16px; font-size: 11px; }
+    .modal-box.faq-box { max-width: 560px; text-align: left; max-height: 85vh; overflow-y: auto; }
+    .faq-box h3 { margin: 0 0 6px; color: var(--accent); font-size: 18px; }
+    .faq-box .faq-intro { margin: 0 0 14px; font-size: 14px; color: var(--muted); }
+    .faq-box details { border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; background: var(--surface); }
+    .faq-box summary { cursor: pointer; padding: 10px 12px; font-weight: 700; font-size: 14px; list-style-position: inside; }
+    .faq-box details[open] summary { background: var(--accent-soft); border-bottom: 1px solid var(--border); border-radius: 6px 6px 0 0; }
+    .faq-box .faq-answer { padding: 10px 12px; font-size: 14px; line-height: 1.55; }
+    .faq-box .faq-answer p { margin: 0 0 8px; text-align: left; font-size: 14px; }
+    .faq-box .faq-answer p:last-child { margin-bottom: 0; }
+    .faq-box .faq-close-row { text-align: center; margin-top: 14px; }
   </style>
 </head>
 <body>
@@ -119,7 +146,7 @@
   <form id="reportForm">
 
     <div class="token-box">
-      <label>Have a Portal Token? <span class="token-hint">(Paste from your WhenIWork shift notes)</span></label>
+      <label>Enter your Portal Token <span class="token-hint">(Paste from your WhenIWork shift notes)</span></label>
       <input type="text" id="portalToken" placeholder="e.g. BYU-FNM52U" autocomplete="off">
       <div id="tokenStatus">Loading class data…</div>
       <div id="resolvedJob" class="resolved-job hidden">
@@ -128,6 +155,10 @@
         <div><strong>Job:</strong> <span id="rJob"></span></div>
         <button type="button" id="notThisClassBtn" class="link-btn">Not this class? Select manually</button>
       </div>
+    </div>
+
+    <div class="faq-link-row">
+      <button type="button" id="openFaqBtn" class="faq-link">Do I need to report this shift? (FAQ)</button>
     </div>
 
     <div class="divider-or" id="dividerOr">
@@ -180,7 +211,7 @@
     </div>
 
     <div id="uploadArea" class="hidden">
-      <label>Transcript</label>
+      <label>Transcript <button type="button" class="faq-link faq-open-inline">Not sure? See FAQ</button></label>
       <div class="choice-list" id="deliveryChoices">
         <button type="button" data-value="upload">I have a transcript to upload</button>
         <button type="button" data-value="teammate">My Intellitext teammate is uploading</button>
@@ -259,6 +290,64 @@
         <button type="button" data-value="Semester drop/cancellation">Semester drop/cancellation</button>
       </div>
       <button type="button" id="reasonModalCancel" class="link-btn">Cancel</button>
+    </div>
+  </div>
+
+  <div id="faqModalOverlay" class="modal-overlay hidden">
+    <div class="modal-box faq-box" role="dialog" aria-labelledby="faqTitle">
+      <h3 id="faqTitle">Do I need to report this shift?</h3>
+      <p class="faq-intro">Tap a question to see the answer.</p>
+
+      <details>
+        <summary>Do I need to report every shift?</summary>
+        <div class="faq-answer">
+          <p>Almost always. Report whether you transcribed, the student didn't show, or the class was cancelled late.</p>
+          <p>The one exception is an earlier segment on a sequential team, where the last person reports (see below).</p>
+          <p>If a shift has no report, we can't confirm it was worked, and it may be removed from your schedule.</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>I'm on a sequential team (1/2, 2/2, etc.). Who reports?</summary>
+        <div class="faq-answer">
+          <p>Whoever works on the transcript <strong>last</strong> reports and uploads it.</p>
+          <p>Usually that's the final segment. But if class ends early during your segment, you're the last one on it, so you report.</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>I'm teamed with another Intellitext transcriber. Who reports?</summary>
+        <div class="faq-answer">
+          <p>Decide together who uploads the transcript. That person picks <strong>Transcription provided</strong>, then <strong>I have a transcript to upload</strong>.</p>
+          <p>The other teammate can pick <strong>My Intellitext teammate is uploading</strong>.</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>I'm teamed with a school or client captioner. What do I pick?</summary>
+        <div class="faq-answer">
+          <p>You still report. Pick <strong>Transcription provided</strong>, then <strong>A school/client captioner is handling delivery</strong>. You won't upload anything.</p>
+          <p>Your shift notes will say "teamed with [school] teammate" when this applies.</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>The student didn't show, or class was cancelled. Do I still report?</summary>
+        <div class="faq-answer">
+          <p>Yes. Pick <strong>No-show</strong> or <strong>Late cancel / dismissed</strong> and choose the closest reason.</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>When would I pick "No transcript needed for this job"?</summary>
+        <div class="faq-answer">
+          <p>Rarely. Only for jobs that never need a transcript. If you're not sure, ask admin before choosing it.</p>
+        </div>
+      </details>
+
+      <div class="faq-close-row">
+        <button type="button" id="faqModalClose">Got it</button>
+      </div>
     </div>
   </div>
 
@@ -1002,6 +1091,21 @@ document.addEventListener('DOMContentLoaded', function () {
       closeReasonModal();
     });
   });
+
+  // ===============================
+  // REPORTING FAQ POPUP
+  // ===============================
+  const faqOverlay = document.getElementById('faqModalOverlay');
+  function openFaq() { faqOverlay.classList.remove('hidden'); }
+  function closeFaq() {
+    faqOverlay.classList.add('hidden');
+    faqOverlay.querySelectorAll('details').forEach(d => d.open = false);
+  }
+  document.getElementById('openFaqBtn').addEventListener('click', openFaq);
+  document.querySelectorAll('.faq-open-inline').forEach(b => b.addEventListener('click', openFaq));
+  document.getElementById('faqModalClose').addEventListener('click', closeFaq);
+  faqOverlay.addEventListener('click', (e) => { if (e.target === faqOverlay) closeFaq(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeFaq(); });
 
   document.getElementById('changeReasonBtn').addEventListener('click', openReasonModal);
   document.getElementById('reasonModalCancel').addEventListener('click', closeReasonModal);
