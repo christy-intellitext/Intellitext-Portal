@@ -312,6 +312,14 @@
     </div>
   </div>
 
+  <div id="ritModalOverlay" class="modal-overlay hidden">
+    <div class="modal-box seq-box" role="dialog">
+      <p class="reason-question"><strong>RIT transcripts must be uploaded in .docx format.</strong></p>
+      <p class="reason-hint">The file you attached (<span id="ritFileName"></span>) isn't a .docx. Please save your transcript as a Word (.docx) file and attach that one instead.</p>
+      <button type="button" id="ritModalOk">Got it</button>
+    </div>
+  </div>
+
   <div id="faqModalOverlay" class="modal-overlay hidden">
     <div class="modal-box faq-box" role="dialog" aria-labelledby="faqTitle">
       <h3 id="faqTitle">Do I need to report this shift?</h3>
@@ -1324,6 +1332,25 @@ document.addEventListener('DOMContentLoaded', function () {
   toggleRitNoteFromClient = toggleRitNote;
   el.client.addEventListener('input', toggleRitNote);
   toggleRitNote();
+
+  // RIT .docx reminder pop-up
+  const ritOverlay = document.getElementById('ritModalOverlay');
+  function closeRitModal() { ritOverlay.classList.add('hidden'); }
+  document.getElementById('ritModalOk').addEventListener('click', closeRitModal);
+  ritOverlay.addEventListener('click', (e) => { if (e.target === ritOverlay) closeRitModal(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeRitModal(); });
+  // Only pop up when an RIT transcriber attaches a file that isn't .docx.
+  // Listens at the document level because the file input is swapped out
+  // on "Submit Another Report".
+  document.addEventListener('change', (e) => {
+    if (e.target.id !== 'file') return;
+    const f = e.target.files && e.target.files[0];
+    const isRIT = (el.client.value || '').trim().toUpperCase() === 'RIT';
+    if (f && isRIT && !/\.docx$/i.test(f.name)) {
+      document.getElementById('ritFileName').textContent = f.name;
+      ritOverlay.classList.remove('hidden');
+    }
+  });
 
   document.getElementById('dupModalOk').addEventListener('click', () => {
     document.getElementById('dupModalOverlay').classList.add('hidden');
