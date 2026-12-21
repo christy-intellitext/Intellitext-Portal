@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <!-- Bump this every time you publish a change. Open portals compare it to
        the live file and offer a one-click reload when they're out of date. -->
-  <meta name="portal-version" content="2026-12-21k">
+  <meta name="portal-version" content="2026-12-21l">
   <title>Class Reporting Portal</title>
   <link rel="icon" type="image/png" href="https://i.imgur.com/YkhiJRe.png">
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -381,7 +381,7 @@
 
 </div>
 
-<div class="faq-link-row faq-below">
+<div class="faq-link-row faq-below" id="faqBelow">
   <button type="button" id="openFaqBtn" class="faq-link">Do I need to report this shift? (FAQ)</button>
 </div>
 
@@ -796,6 +796,7 @@ function send(payload, attempt = 1) {
     if (res.success) {
       document.getElementById('reportForm').classList.add('hidden');
       document.getElementById('successView').classList.remove('hidden');
+      document.getElementById('faqBelow').classList.add('hidden');
       return;
     }
 
@@ -1233,6 +1234,7 @@ document.addEventListener('DOMContentLoaded', function () {
   document.getElementById('logAnotherBtn').addEventListener('click', function () {
     document.getElementById('successView').classList.add('hidden');
     document.getElementById('reportForm').classList.remove('hidden');
+    document.getElementById('faqBelow').classList.remove('hidden');
 
     document.getElementById('reportForm').reset();
     const fileInput = document.getElementById('file');
