@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <!-- Bump this every time you publish a change. Open portals compare it to
        the live file and offer a one-click reload when they're out of date. -->
-  <meta name="portal-version" content="2026-12-02d">
+  <meta name="portal-version" content="2026-12-21b">
   <title>Class Reporting Portal</title>
   <link rel="icon" type="image/png" href="https://i.imgur.com/YkhiJRe.png">
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -27,17 +27,6 @@
       font-family: 'Manrope', sans-serif; width: 100%; padding: 8px; margin-top: 6px;
       border: 1px solid var(--border); border-radius: 6px; color: var(--ink); background: var(--surface);
     }
-    .autocomplete-wrap { position: relative; }
-    .suggestions-list {
-      position: absolute; top: 100%; left: 0; right: 0; z-index: 20;
-      background: var(--surface); border: 1px solid var(--border); border-top: none;
-      border-radius: 0 0 6px 6px; max-height: 220px; overflow-y: auto;
-      box-shadow: 0 4px 10px rgba(33, 47, 54, 0.12);
-    }
-    .suggestions-list .suggestion-item { padding: 8px 10px; cursor: pointer; font-size: 14px; }
-    .suggestions-list .suggestion-item:hover,
-    .suggestions-list .suggestion-item.active { background: var(--accent-soft); }
-    .suggestions-list .suggestion-empty { padding: 8px 10px; font-size: 13px; color: var(--muted); cursor: default; }
     textarea { min-height: 70px; }
     .hidden { display: none !important; }
     .segmented { display: flex; gap: 10px; margin-top: 10px; }
@@ -54,7 +43,6 @@
     #successView { text-align: center; }
     #date { width: 180px; }
     #successView h2 { color: var(--accent); }
-    #loadingNote { font-size: 13px; color: var(--muted); margin-top: 4px; }
     #logAnotherBtn { margin-top: 16px; background: var(--accent); color: #fff; border: none; font-size: 16px; cursor: pointer; width: auto; padding: 10px 16px; border-radius: 6px; }
     #logAnotherBtn:hover { background: var(--accent-dark); }
     #rit-docx-note { color: var(--error) !important; }
@@ -157,7 +145,7 @@
         <div><strong>Client:</strong> <span id="rClient"></span></div>
         <div><strong>User:</strong> <span id="rStudent"></span></div>
         <div><strong>Job:</strong> <span id="rJob"></span></div>
-        <button type="button" id="notThisClassBtn" class="link-btn">Not this class? Select manually</button>
+        <button type="button" id="notThisClassBtn" class="link-btn">Not this class? Enter it manually</button>
       </div>
     </div>
 
@@ -165,31 +153,29 @@
       <button type="button" id="openFaqBtn" class="faq-link">Do I need to report this shift? (FAQ)</button>
     </div>
 
-    <div class="divider-or" id="dividerOr">
-      <button type="button" id="showManualBtn" class="link-btn">I don't have a token — select manually</button>
-    </div>
-
     <div id="manualSection" class="hidden">
-      <label>Client</label>
-      <div class="autocomplete-wrap">
-        <input type="text" id="client" placeholder="Loading…" autocomplete="off" disabled required>
-        <div id="clientSuggestions" class="suggestions-list hidden"></div>
+      <p class="token-hint" style="margin:0;">Manual entries are reviewed by admin before the transcript is delivered, so please use your Portal Token or One-Click link whenever you can.</p>
+
+      <label>Why are you entering this manually?</label>
+      <div class="choice-list" id="manualReasonChoices">
+        <button type="button" data-value="Token didn't work">My token didn't work</button>
+        <button type="button" data-value="Token not in shift notes">There's no token in my shift notes</button>
+        <button type="button" data-value="Wrong class came up">The token brought up the wrong class</button>
       </div>
-      <div id="loadingNote">Loading, please wait…</div>
+      <input type="hidden" id="manualReason">
+
+      <label>Your name</label>
+      <input type="text" id="reporterName" placeholder="First and last name" autocomplete="name">
+
+      <p class="token-hint" style="margin:16px 0 0;">Type the class details exactly as they appear in your WhenIWork shift notes.</p>
+      <label>Client</label>
+      <input type="text" id="client" placeholder="e.g. UNLV" autocomplete="off">
 
       <label>User</label>
-      <select id="student" required>
-        <option value="">Select User</option>
-        <option value="__OTHER__">Other / Not Listed</option>
-      </select>
-      <input type="text" id="studentOther" class="hidden" placeholder="Enter user name">
+      <input type="text" id="student" placeholder="e.g. Joann" autocomplete="off">
 
       <label>Job</label>
-      <select id="job" required>
-        <option value="">Select Job</option>
-        <option value="__OTHER__">Other / Not Listed</option>
-      </select>
-      <input type="text" id="jobOther" class="hidden" placeholder="Enter job name">
+      <input type="text" id="job" placeholder="e.g. MATH 120E.1001 Fundamentals of College Math" autocomplete="off">
     </div>
 
     <label>Date of job - please verify</label>
@@ -381,13 +367,11 @@
 </div>
 
 <script>
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbz2jI6uXBS7IQjQhWKuaG3-w32ji7L4WG6vLLg97a_Pbz6ErYQHVV5b-5AmhD59twOyGg/exec';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw6Jvb53ZjI6R83mCKWGNnhMSVqALCjlO-bOmnzJtfV2QOLk_3qA89ljJyJowF7PCNEWw/exec';
 
 let masterData = [];
-let clientOptions = [];
-let activeSuggestionIndex = -1;
 let el = {};
-let otherFields = {};
+let tokenClass = null;       // the class a successful token lookup found
 let currentSubmissionId = null;
 let dateIsAutoSet = true;
 let toggleRitNoteFromClient = function() {};
@@ -426,10 +410,33 @@ function isSequentialValue(v) {
   return t === 'Y' || t === 'YES' || t === 'TRUE';
 }
 
-// Is the class currently filled in (by token or by dropdowns) a sequential one?
+// The class this report is for: the token's class, unless the transcriber
+// opened the manual boxes, in which case it's whatever they typed.
+function manualSectionOpen() {
+  return !document.getElementById('manualSection').classList.contains('hidden');
+}
+
+function getClassInfo() {
+  if (usedPortalToken && tokenClass && !manualSectionOpen()) {
+    return { client: tokenClass.client, student: tokenClass.student, job: tokenClass.job, fromToken: true };
+  }
+  return {
+    client: el.client.value.trim(),
+    student: el.student.value.trim(),
+    job: el.job.value.trim(),
+    fromToken: false
+  };
+}
+
+function norm(v) { return String(v || '').trim().toLowerCase(); }
+
+// Is the class in effect a sequential one? Typed-in classes count too when
+// they match a class in the list exactly (ignoring capitals and spaces).
 function currentClassIsSequential() {
+  if (usedPortalToken && tokenClass && !manualSectionOpen()) return !!tokenClass.sequential;
+  const info = getClassInfo();
   const row = masterData.find(d =>
-    d.client === el.client.value && d.student === el.student.value && d.job === el.job.value
+    norm(d.client) === norm(info.client) && norm(d.student) === norm(info.student) && norm(d.job) === norm(info.job)
   );
   return !!(row && row.sequential);
 }
@@ -441,6 +448,7 @@ function resetSequentialState() {
   if (note) note.classList.add('hidden');
 }
 let masterDataReady = false;
+let masterDataFailed = false; // class list never loaded; token lookups go to the server
 
 function fetchJson(url, timeoutMs = FETCH_TIMEOUT_MS) {
   const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
@@ -518,8 +526,8 @@ function findTokenLocally(rawToken) {
 
 // When the server finds a class the page's list doesn't have yet (a class
 // added since this browser last saved the list), add that row to the list
-// in the page so the User and Job dropdowns can be filled from it. Then
-// fetch a fresh list in the background so the saved copy catches up.
+// in the page, then fetch a fresh list in the background so the saved copy
+// catches up.
 function ensureClassInMasterData(data, token) {
   const exists = masterData.some(d =>
     d.client === data.client && d.student === data.student && d.job === data.job
@@ -532,7 +540,6 @@ function ensureClassInMasterData(data, token) {
     token: (token || '').trim(),
     sequential: isSequentialValue(data.sequential)
   });
-  populateClients();
   fetchFreshMasterData(1);
 }
 
@@ -551,72 +558,6 @@ function getTodayString() {
 
 function handleMasterData(data) {
   masterData = sanitizeMasterData(data);
-  populateClients();
-}
-
-function populateClients() {
-  clientOptions = [...new Set(masterData.map(d => d.client))].sort();
-}
-
-function renderClientSuggestions(query) {
-  const box = document.getElementById('clientSuggestions');
-  const q = query.trim().toLowerCase();
-
-  const matches = q
-    ? clientOptions.filter(c => c.toLowerCase().startsWith(q))
-    : clientOptions;
-
-  activeSuggestionIndex = -1;
-
-  if (!matches.length) {
-    box.innerHTML = '<div class="suggestion-empty">No matching clients</div>';
-    box.classList.remove('hidden');
-    return;
-  }
-
-  box.innerHTML = matches.map((c, i) =>
-    `<div class="suggestion-item" data-index="${i}" data-value="${c.replace(/"/g, '&quot;')}">${c}</div>`
-  ).join('');
-  box.classList.remove('hidden');
-
-  box.querySelectorAll('.suggestion-item').forEach(item => {
-    item.addEventListener('mousedown', (e) => {
-      e.preventDefault(); // keep focus so blur doesn't close the list before the click registers
-      selectClient(item.dataset.value);
-    });
-  });
-}
-
-function selectClient(value) {
-  el.client.value = value;
-  hideClientSuggestions();
-  el.client.dispatchEvent(new Event('input', { bubbles: true }));
-}
-
-function hideClientSuggestions() {
-  document.getElementById('clientSuggestions').classList.add('hidden');
-  activeSuggestionIndex = -1;
-}
-
-function addOption(select, value) {
-  const o = document.createElement('option');
-  o.value = value;
-  o.textContent = value;
-  select.appendChild(o);
-}
-
-function reset(select) {
-  select.innerHTML =
-    '<option value="">Select</option>' +
-    '<option value="__OTHER__">Other / Not Listed</option>';
-}
-
-function unique(v, i, a) { return a.indexOf(v) === i; }
-
-function toggleOther(select, field) {
-  const show = select.value === '__OTHER__';
-  field.classList.toggle('hidden', !show);
-  if (!show) field.value = '';
 }
 
 function showDupModal(message) {
@@ -690,11 +631,10 @@ function closeReasonModal() {
 // ===============================
 // PORTAL TOKEN LOOKUP
 // ===============================
-// Additive alongside the Client/User/Job dropdowns below. A successful
-// lookup pre-fills those same fields with values already present in
-// masterData, so everything downstream (Other/Not Listed handling,
-// destination lookup at submit time, manualEntry detection) behaves
-// exactly as if the transcriber had picked them from the dropdowns.
+// The token (or a ?token= link) is the main way to pick a class. A match
+// is held in tokenClass and shown in the summary box. If there's no match,
+// or it's the wrong class, the transcriber types Client, User and Job into
+// the manual boxes instead, and the report is sent as a manual entry.
 function setTokenStatus(msg, color) {
   const statusEl = document.getElementById('tokenStatus');
   statusEl.textContent = msg;
@@ -704,42 +644,60 @@ function setTokenStatus(msg, color) {
 function applyTokenMatch(data) {
   usedPortalToken = true;
   resetSequentialState();
-
-  el.client.value = data.client;
-  hideClientSuggestions();
-
-  reset(el.student);
-  reset(el.job);
-
-  masterData
-    .filter(d => d.client === data.client)
-    .map(d => d.student)
-    .filter(unique)
-    .sort()
-    .forEach(v => addOption(el.student, v));
-
-  el.student.value = data.student;
-  toggleOther(el.student, otherFields.student);
-
-  masterData
-    .filter(d => d.client === data.client && d.student === data.student)
-    .map(d => d.job)
-    .sort()
-    .forEach(v => addOption(el.job, v));
-
-  el.job.value = data.job;
-  toggleOther(el.job, otherFields.job);
-
+  tokenClass = {
+    client: data.client,
+    student: data.student,
+    job: data.job,
+    sequential: isSequentialValue(data.sequential)
+  };
+  hideManualSection();
   toggleRitNoteFromClient();
-
-  // If any field didn't actually take (e.g. a whitespace mismatch between
-  // the token's record and masterData), report it rather than silently
-  // showing a resolved-class summary that doesn't match what will submit.
-  return el.client.value === data.client && el.student.value === data.student && el.job.value === data.job;
 }
 
 function showManualSection() {
   document.getElementById('manualSection').classList.remove('hidden');
+  toggleRitNoteFromClient();
+}
+
+// Closes the manual boxes and clears them, so a typed class can never be
+// sent by mistake alongside a token match.
+function hideManualSection() {
+  document.getElementById('manualSection').classList.add('hidden');
+  el.client.value = '';
+  el.student.value = '';
+  el.job.value = '';
+  setManualReason('');
+}
+
+// Manual entries need a reason. The likely one is picked for them based
+// on how they got here, and they can change it.
+function setManualReason(reason) {
+  el.manualReason.value = reason || '';
+  document.querySelectorAll('#manualReasonChoices button').forEach(b => {
+    b.classList.toggle('active', b.dataset.value === reason);
+  });
+}
+
+// The transcriber's name is remembered in this browser so they only type it once.
+const REPORTER_NAME_KEY = 'itxPortalReporterName';
+function loadReporterName() {
+  try { el.reporterName.value = localStorage.getItem(REPORTER_NAME_KEY) || ''; } catch (e) {}
+}
+function saveReporterName() {
+  try { localStorage.setItem(REPORTER_NAME_KEY, el.reporterName.value.trim()); } catch (e) {}
+}
+
+// Switches to typing the class in. Only reachable after a token lookup
+// fails or the transcriber says the token's class is wrong.
+function switchToManualEntry(reason) {
+  usedPortalToken = false;
+  tokenClass = null;
+  resetSequentialState();
+  hideResolvedJob();
+  showManualSection();
+  setManualReason(reason || '');
+  loadReporterName();
+  el.client.focus();
 }
 
 // ===============================
@@ -798,19 +756,17 @@ function showResolvedJob(data) {
   document.getElementById('rStudent').textContent = data.student;
   document.getElementById('rJob').textContent = data.job;
   document.getElementById('resolvedJob').classList.remove('hidden');
-  document.getElementById('dividerOr').classList.add('hidden'); // its own "select manually" link covers this now
 }
 
 function hideResolvedJob() {
   document.getElementById('resolvedJob').classList.add('hidden');
-  document.getElementById('dividerOr').classList.remove('hidden');
 }
 
 function lookupPortalToken() {
   const token = el.portalToken.value.trim();
   if (!token) { setTokenStatus(''); return; }
 
-  if (el.client.disabled) {
+  if (!masterDataReady && !masterDataFailed) {
     // Token is kept in the box; loadMasterData() runs the lookup as soon as data arrives.
     setTokenStatus('Loading class data… your token will be checked automatically in a moment.');
     return;
@@ -838,31 +794,26 @@ function lookupPortalToken() {
     .then(data => {
       if (data.found) {
         // A class the server knows about but this page's list doesn't yet
-        // (added recently) gets added here, so the dropdowns can fill.
+        // (added recently) gets added to the list here.
         ensureClassInMasterData(data, token);
-        const applied = applyTokenMatch(data);
-        if (applied) {
-          showResolvedJob(data);
-          playTokenFoundChime();
-          setTokenStatus('Found it! Please confirm the class info below looks right.', 'var(--accent)');
-        } else {
-          setTokenStatus('Found a match, but couldn\'t fill in every field automatically — please select manually below.', 'var(--error)');
-          showManualSection();
-        }
+        applyTokenMatch(data);
+        showResolvedJob(data);
+        playTokenFoundChime();
+        setTokenStatus('Found it! Please confirm the class info below looks right.', 'var(--accent)');
       } else if (data.ambiguous) {
-        setTokenStatus('This token matches more than one class in our system — please contact admin, or use the dropdowns below.', 'var(--error)');
-        showManualSection();
+        setTokenStatus('This token matches more than one class in our system. Please enter the class details manually below.', 'var(--error)');
+        switchToManualEntry("Token didn't work");
       } else if (data.unavailable) {
-        setTokenStatus('Portal Token lookup isn\'t set up yet — please use the dropdowns below.');
-        showManualSection();
+        setTokenStatus('Portal Token lookup isn\'t available right now. Please enter the class details manually below.');
+        switchToManualEntry("Token didn't work");
       } else {
-        setTokenStatus('No class found for that token. Double check it, or use the dropdowns below.', 'var(--error)');
-        showManualSection();
+        setTokenStatus('No class found for that token. Double check it and try again. If it still doesn\'t work, enter the class details manually below.', 'var(--error)');
+        switchToManualEntry("Token didn't work");
       }
     })
     .catch(() => {
-      setTokenStatus('Could not reach the server — try again in a moment.', 'var(--error)');
-      showManualSection();
+      setTokenStatus('Could not reach the server. Try again in a moment, or enter the class details manually below.', 'var(--error)');
+      switchToManualEntry("Token didn't work");
     });
 }
 
@@ -898,8 +849,8 @@ function send(payload, attempt = 1) {
   });
 }
 
-// Puts class data into the page. The first time it runs, it also unlocks
-// the form and processes any token that was pasted (or came from the URL)
+// Puts class data into the page. The first time it runs, it also processes
+// any token that was pasted (or came from the URL)
 // while data was loading. Later runs (the background refresh) just swap in
 // the newer list without disturbing what the transcriber has filled in.
 function applyMasterData(data) {
@@ -907,9 +858,6 @@ function applyMasterData(data) {
   if (masterDataReady) return;
   masterDataReady = true;
 
-  el.client.disabled = false;
-  el.client.placeholder = 'Type to search…';
-  document.getElementById('loadingNote').classList.add('hidden');
   applyTokenFromUrlIfPresent();
   if (el.portalToken.value.trim()) {
     lookupPortalToken();
@@ -936,7 +884,6 @@ function fetchFreshMasterData(retries) {
     .catch(err => {
       if (retries > 0) {
         if (!masterDataReady) {
-          document.getElementById('loadingNote').textContent = 'Still loading, please wait…';
           setTokenStatus('Still loading class data, please wait…');
         }
         setTimeout(() => fetchFreshMasterData(retries - 1), 2000);
@@ -944,11 +891,15 @@ function fetchFreshMasterData(retries) {
         // Already working from the saved list, so carry on quietly.
         return;
       } else {
-        el.client.disabled = false;
-        el.client.placeholder = 'Failed to load — please refresh the page';
-        document.getElementById('loadingNote').textContent = 'Please refresh your page.';
-        document.getElementById('loadingNote').style.color = 'var(--error)';
-        setTokenStatus('Couldn\'t load class data. Please refresh the page.', 'var(--error)');
+        // The class list never loaded. Token lookups can still ask the
+        // server directly, so check any token already in the box.
+        masterDataFailed = true;
+        applyTokenFromUrlIfPresent();
+        if (el.portalToken.value.trim()) {
+          lookupPortalToken();
+        } else {
+          setTokenStatus('Couldn\'t load class data. Try your token, or refresh the page.', 'var(--error)');
+        }
       }
     });
 }
@@ -997,12 +948,9 @@ document.addEventListener('DOMContentLoaded', function () {
     fileArea: document.getElementById('fileArea'),
     file: document.getElementById('file'),
     issuesWrapper: document.getElementById('issuesWrapper'),
-    submitBtn: document.getElementById('submitBtn')
-  };
-
-  otherFields = {
-    student: document.getElementById('studentOther'),
-    job: document.getElementById('jobOther')
+    submitBtn: document.getElementById('submitBtn'),
+    manualReason: document.getElementById('manualReason'),
+    reporterName: document.getElementById('reporterName')
   };
 
   // Newer version check: once on open, and again whenever the tab comes
@@ -1018,14 +966,9 @@ document.addEventListener('DOMContentLoaded', function () {
     if (e.key === 'Enter') { e.preventDefault(); lookupPortalToken(); }
   });
 
-  document.getElementById('showManualBtn').addEventListener('click', () => {
-    hideResolvedJob();
-    showManualSection();
-  });
-
-  document.getElementById('notThisClassBtn').addEventListener('click', () => {
-    hideResolvedJob();
-    showManualSection();
+  document.getElementById('notThisClassBtn').addEventListener('click', () => switchToManualEntry('Wrong class came up'));
+  document.querySelectorAll('#manualReasonChoices button').forEach(btn => {
+    btn.addEventListener('click', () => setManualReason(btn.dataset.value));
   });
 
   const confirmationCheckbox = document.getElementById('sendConfirmation');
@@ -1039,7 +982,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
   el.date.value = getTodayString();
   dateIsAutoSet = true;
-  el.client.disabled = true;
   newSubmissionId();
   loadMasterData();   // uses the saved class list instantly when this browser has one
   prefetchUrlToken(); // only does anything when there was no saved list
@@ -1066,67 +1008,6 @@ document.addEventListener('DOMContentLoaded', function () {
       el.date.value = getTodayString();
     }
   }, 60000); // check every minute
-
-  el.client.addEventListener('input', (e) => {
-    reset(el.student);
-    reset(el.job);
-    if (e.isTrusted) {
-      renderClientSuggestions(el.client.value); // real typing only — skip on programmatic selection
-      usedPortalToken = false; // manual edit after a token fill means this is no longer a token-driven entry
-      hideResolvedJob();
-    }
-    masterData
-      .filter(d => d.client === el.client.value)
-      .map(d => d.student)
-      .filter(unique)
-      .sort()
-      .forEach(v => addOption(el.student, v));
-  });
-
-  el.client.addEventListener('focus', () => {
-    if (!el.client.disabled) renderClientSuggestions(el.client.value);
-  });
-
-  el.client.addEventListener('blur', () => {
-    hideClientSuggestions();
-  });
-
-  el.client.addEventListener('keydown', (e) => {
-    const box = document.getElementById('clientSuggestions');
-    const items = box.querySelectorAll('.suggestion-item');
-    if (box.classList.contains('hidden') || !items.length) return;
-
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      activeSuggestionIndex = Math.min(activeSuggestionIndex + 1, items.length - 1);
-      items.forEach((it, i) => it.classList.toggle('active', i === activeSuggestionIndex));
-      items[activeSuggestionIndex].scrollIntoView({ block: 'nearest' });
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      activeSuggestionIndex = Math.max(activeSuggestionIndex - 1, 0);
-      items.forEach((it, i) => it.classList.toggle('active', i === activeSuggestionIndex));
-      items[activeSuggestionIndex].scrollIntoView({ block: 'nearest' });
-    } else if (e.key === 'Enter') {
-      if (activeSuggestionIndex >= 0) {
-        e.preventDefault();
-        selectClient(items[activeSuggestionIndex].dataset.value);
-      }
-    } else if (e.key === 'Escape') {
-      hideClientSuggestions();
-    }
-  });
-
-  el.student.addEventListener('change', () => {
-    reset(el.job);
-    toggleOther(el.student, otherFields.student);
-    masterData
-      .filter(d => d.client === el.client.value && d.student === el.student.value)
-      .map(d => d.job)
-      .sort()
-      .forEach(v => addOption(el.job, v));
-  });
-
-  el.job.addEventListener('change', () => toggleOther(el.job, otherFields.job));
 
   document.querySelectorAll('#outcomeButtons button').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -1175,9 +1056,7 @@ document.addEventListener('DOMContentLoaded', function () {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSeqModal(); });
 
   // Any change of class means the question has to be asked again.
-  el.client.addEventListener('input', resetSequentialState);
-  el.student.addEventListener('change', resetSequentialState);
-  el.job.addEventListener('change', resetSequentialState);
+  [el.client, el.student, el.job].forEach(f => f.addEventListener('input', resetSequentialState));
 
   // ===============================
   // REPORTING FAQ POPUP
@@ -1217,6 +1096,24 @@ document.addEventListener('DOMContentLoaded', function () {
   document.getElementById('reportForm').addEventListener('submit', e => {
     e.preventDefault();
 
+    const classInfo = getClassInfo();
+    if (!classInfo.fromToken && manualSectionOpen()) {
+      if (!el.manualReason.value) {
+        alert('Please choose why you are entering this report manually.');
+        return;
+      }
+      if (!el.reporterName.value.trim()) {
+        alert('Please enter your name. It is required for manual entries.');
+        el.reporterName.focus();
+        return;
+      }
+    }
+    if (!classInfo.client || !classInfo.student || !classInfo.job) {
+      alert(manualSectionOpen()
+        ? 'Please fill in Client, User, and Job before submitting.'
+        : 'Please enter your Portal Token, or enter the class details manually.');
+      return;
+    }
     if (!el.outcome.value) {
       alert('Please select an outcome before submitting.');
       return;
@@ -1263,16 +1160,16 @@ document.addEventListener('DOMContentLoaded', function () {
       el.date.value = getTodayString();
     }
 
+    if (!classInfo.fromToken) saveReporterName();
+
     el.submitBtn.disabled = true;
     el.submitBtn.classList.add('disabled');
     el.submitBtn.textContent = 'Submitting…';
 
     // The transcript destination is looked up on the server at submit time,
-    // so it's never part of the class list the browser receives.
-    const manualEntry =
-      !masterData.some(d => d.client === el.client.value) ||
-      el.student.value === '__OTHER__' ||
-      el.job.value === '__OTHER__';
+    // so it's never part of the class list the browser receives. Anything
+    // typed into the manual boxes is a manual entry.
+    const manualEntry = !classInfo.fromToken;
 
     const issues = [];
     document.querySelectorAll('.issue-block').forEach(block => {
@@ -1292,13 +1189,15 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const payload = {
       submissionId: currentSubmissionId,
-      client: el.client.value.trim(),
-      student: el.student.value === '__OTHER__' ? otherFields.student.value.trim() : el.student.value,
-      job: el.job.value === '__OTHER__' ? otherFields.job.value.trim() : el.job.value,
+      client: classInfo.client,
+      student: classInfo.student,
+      job: classInfo.job,
       date: el.date.value,
       outcome: el.outcome.value,
       manualEntry,
-      viaPortalToken: usedPortalToken,
+      viaPortalToken: classInfo.fromToken,
+      manualReason: manualEntry ? el.manualReason.value : '',
+      reporterName: manualEntry ? el.reporterName.value.trim() : '',
       sequentialConfirmedLast: isAttended && currentClassIsSequential() && seqConfirmed,
       issues,
       lateCancelComment,
@@ -1326,7 +1225,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   const ritNote = document.getElementById('rit-docx-note');
   function toggleRitNote() {
-    const isRIT = (el.client.value || '').trim().toUpperCase() === 'RIT';
+    const isRIT = getClassInfo().client.toUpperCase() === 'RIT';
     ritNote.style.display = isRIT ? 'block' : 'none';
   }
   toggleRitNoteFromClient = toggleRitNote;
@@ -1345,7 +1244,7 @@ document.addEventListener('DOMContentLoaded', function () {
   document.addEventListener('change', (e) => {
     if (e.target.id !== 'file') return;
     const f = e.target.files && e.target.files[0];
-    const isRIT = (el.client.value || '').trim().toUpperCase() === 'RIT';
+    const isRIT = getClassInfo().client.toUpperCase() === 'RIT';
     if (f && isRIT && !/\.docx$/i.test(f.name)) {
       document.getElementById('ritFileName').textContent = f.name;
       ritOverlay.classList.remove('hidden');
@@ -1375,12 +1274,11 @@ document.addEventListener('DOMContentLoaded', function () {
     dateIsAutoSet = true;
     newSubmissionId();
 
-    reset(el.student);
-    reset(el.job);
     setTokenStatus('');
     usedPortalToken = false;
+    tokenClass = null;
     resetSequentialState();
-    document.getElementById('manualSection').classList.add('hidden');
+    hideManualSection();
     hideResolvedJob();
     el.portalToken.value = '';
 
@@ -1401,11 +1299,6 @@ document.addEventListener('DOMContentLoaded', function () {
     el.submitBtn.disabled = false;
     el.submitBtn.classList.remove('disabled');
     el.submitBtn.textContent = 'Submit';
-
-    Object.values(otherFields).forEach(f => {
-      f.classList.add('hidden');
-      f.value = '';
-    });
 
     toggleRitNote();
   });
