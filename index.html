@@ -4,22 +4,23 @@
   <meta charset="utf-8">
   <!-- Bump this every time you publish a change. Open portals compare it to
        the live file and offer a one-click reload when they're out of date. -->
-  <meta name="portal-version" content="2026-12-21b">
+  <meta name="portal-version" content="2026-12-21k">
   <title>Class Reporting Portal</title>
   <link rel="icon" type="image/png" href="https://i.imgur.com/YkhiJRe.png">
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #eef2f4;
+      --bg: #2f4858;
       --surface: #ffffff;
-      --ink: #212f36;
-      --muted: #62767d;
-      --border: #c7d4d8;
-      --accent: #1f5f6b;
-      --accent-dark: #163f47;
-      --accent-soft: #dbe8ea;
+      --ink: #1f2a33;
+      --muted: #5f6e7a;
+      --border: #ccd5de;
+      --accent: #2f4858;
+      --accent-dark: #1d2f3a;
+      --accent-soft: #e1e8ef;
       --error: #b3261e;
     }
+    *, *::before, *::after { box-sizing: border-box; }
     body { font-family: 'Manrope', sans-serif; background: var(--bg); padding: 40px; color: var(--ink); }
     .form-container { background: var(--surface); max-width: 800px; margin: auto; padding: 30px; border-radius: 12px; box-shadow: 0 1px 3px rgba(33, 47, 54, 0.08); }
     label { font-weight: 600; display: block; margin-top: 16px; color: var(--ink); }
@@ -30,8 +31,19 @@
     textarea { min-height: 70px; }
     .hidden { display: none !important; }
     .segmented { display: flex; gap: 10px; margin-top: 10px; }
-    .segmented button { flex: 1; border: 1px solid var(--border); background: var(--surface); cursor: pointer; font-weight: 600; border-radius: 6px; transition: background 0.15s ease, color 0.15s ease; }
-    .segmented button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .segmented button {
+      box-shadow: 0 1px 2px rgba(29, 47, 58, 0.10), 0 3px 8px rgba(29, 47, 58, 0.08);
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+      padding: 14px 8px; margin-top: 0; border: 1px solid var(--border); border-radius: 10px;
+      background: #eaeef2; color: var(--ink); cursor: pointer; font-weight: 600; font-size: 14px;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .segmented button svg { width: 24px; height: 24px; color: var(--accent); transition: color 0.15s ease; }
+    .segmented button:hover { background: #dde4ea; border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 4px 6px rgba(29, 47, 58, 0.10), 0 8px 18px rgba(29, 47, 58, 0.14); }
+    .segmented button:active { transform: translateY(0); box-shadow: 0 1px 2px rgba(29, 47, 58, 0.14); }
+    .segmented button.active { background: var(--accent); color: #fff; border-color: var(--accent-dark); box-shadow: 0 6px 16px rgba(29, 47, 58, 0.32); transform: translateY(-1px); }
+    .segmented button.active svg { color: #fff; }
+    .segmented button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .choice-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
     .choice-list button { text-align: left; margin-top: 0; padding: 10px 12px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; font-weight: 600; border-radius: 6px; transition: background 0.15s ease, color 0.15s ease; }
     .choice-list button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -39,16 +51,19 @@
     .issue-block { border: 1px solid var(--border); padding: 10px; margin-top: 10px; background: var(--accent-soft); border-radius: 6px; }
     button[type="submit"] { margin-top: 25px; background: var(--accent); color: #fff; border: none; font-size: 16px; cursor: pointer; width: auto; padding: 10px 16px; border-radius: 6px; }
     button[type="submit"]:hover { background: var(--accent-dark); }
-    button.disabled { background: #9fb1b6; cursor: not-allowed; opacity: 0.7; }
+    button.disabled { background: #a3afba; cursor: not-allowed; opacity: 0.7; }
     #successView { text-align: center; }
     #date { width: 180px; }
     #successView h2 { color: var(--accent); }
     #logAnotherBtn { margin-top: 16px; background: var(--accent); color: #fff; border: none; font-size: 16px; cursor: pointer; width: auto; padding: 10px 16px; border-radius: 6px; }
     #logAnotherBtn:hover { background: var(--accent-dark); }
     #rit-docx-note { color: var(--error) !important; }
-    .token-box { border: 1px solid var(--border); background: var(--accent-soft); border-radius: 8px; padding: 14px 16px 16px; margin-bottom: 10px; }
-    .token-box label { margin-top: 0; }
-    .resolved-job { margin-top: 10px; padding: 12px 14px; background: var(--accent); color: #fff; border-radius: 6px; font-size: 14px; line-height: 1.6; }
+    .token-box { border: 1px solid var(--border); background: #eaeef2; color: var(--ink); border-radius: 10px; padding: 16px 18px 18px; margin-bottom: 10px; box-shadow: 0 2px 8px rgba(29, 47, 58, 0.10); }
+    .token-box label { margin-top: 0; color: var(--ink); }
+    .token-box .token-hint { color: var(--muted); }
+    .token-box input[type="text"] { border-color: var(--border); }
+    .token-box input[type="text"]:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .resolved-job { margin-top: 10px; padding: 12px 14px; background: var(--accent); border: 1px solid var(--accent-dark); color: #fff; border-radius: 6px; font-size: 14px; line-height: 1.6; }
     .resolved-job div { margin: 2px 0; }
     .resolved-job strong { font-weight: 700; }
     .resolved-job .link-btn { color: #fff; opacity: 0.85; margin-top: 8px; display: inline-block; }
@@ -92,6 +107,10 @@
     .reason-summary { margin-top: 12px; font-size: 14px; }
     .reason-summary .link-btn { margin-left: 8px; }
     .faq-link-row { text-align: center; margin: 4px 0 6px; }
+    .faq-below { max-width: 800px; margin: 18px auto 0; }
+    .faq-below .faq-link { background: transparent; color: #fff; border-color: rgba(255, 255, 255, 0.6); }
+    .faq-below .faq-link::before { background: #fff; color: var(--accent); }
+    .faq-below .faq-link:hover { background: rgba(255, 255, 255, 0.12); }
     .faq-link {
       display: inline-flex; align-items: center; gap: 7px; width: auto;
       margin: 0; padding: 6px 14px 6px 8px; border: 1px solid var(--accent);
@@ -138,7 +157,7 @@
   <form id="reportForm">
 
     <div class="token-box">
-      <label>Enter your Portal Token <span class="token-hint">(Paste from your WhenIWork shift notes)</span></label>
+      <label for="portalToken">Paste Your Portal Token</label>
       <input type="text" id="portalToken" placeholder="e.g. BYU-FNM52U" autocomplete="off">
       <div id="tokenStatus">Loading class data…</div>
       <div id="resolvedJob" class="resolved-job hidden">
@@ -147,10 +166,6 @@
         <div><strong>Job:</strong> <span id="rJob"></span></div>
         <button type="button" id="notThisClassBtn" class="link-btn">Not this class? Enter it manually</button>
       </div>
-    </div>
-
-    <div class="faq-link-row">
-      <button type="button" id="openFaqBtn" class="faq-link">Do I need to report this shift? (FAQ)</button>
     </div>
 
     <div id="manualSection" class="hidden">
@@ -183,9 +198,9 @@
 
     <label>Outcome</label>
     <div class="segmented" id="outcomeButtons">
-      <button type="button" data-value="attended">Transcription provided</button>
-      <button type="button" data-value="noshow">No-show</button>
-      <button type="button" data-value="late_cancel">Late cancel / dismissed</button>
+      <button type="button" data-value="attended" aria-pressed="false"><svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M9 15l2 2l4-4"/></svg>Transcription provided</button>
+      <button type="button" data-value="noshow" aria-pressed="false"><svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4c.9 0 1.7.3 2.4.8"/><path d="M17 17l4 4m0-4l-4 4"/></svg>No-show</button>
+      <button type="button" data-value="late_cancel" aria-pressed="false"><svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M16 3v4M8 3v4M4 11h16"/><path d="M10 15l4 4m0-4l-4 4"/></svg>Late cancel / dismissed</button>
     </div>
     <input type="hidden" id="outcome" required>
     <div id="seqHandoffNote" class="seq-handoff-note hidden">
@@ -364,6 +379,10 @@
     </div>
   </div>
 
+</div>
+
+<div class="faq-link-row faq-below">
+  <button type="button" id="openFaqBtn" class="faq-link">Do I need to report this shift? (FAQ)</button>
 </div>
 
 <script>
@@ -594,6 +613,7 @@ function selectOutcome(value) {
   document.getElementById('seqHandoffNote').classList.add('hidden');
   document.querySelectorAll('#outcomeButtons button').forEach(b => {
     b.classList.toggle('active', b.dataset.value === value);
+    b.setAttribute('aria-pressed', b.dataset.value === value ? 'true' : 'false');
   });
   const map = { attended: 'Attended', noshow: 'No-Show', late_cancel: 'Late Notice Cancellation' };
   const resolvedOutcome = map[value] || '';
@@ -639,6 +659,7 @@ function setTokenStatus(msg, color) {
   const statusEl = document.getElementById('tokenStatus');
   statusEl.textContent = msg;
   statusEl.style.color = color || 'var(--muted)';
+  statusEl.style.fontWeight = color === 'var(--error)' || color === 'var(--accent)' ? '600' : '400';
 }
 
 function applyTokenMatch(data) {
@@ -700,57 +721,6 @@ function switchToManualEntry(reason) {
   el.client.focus();
 }
 
-// ===============================
-// TOKEN-FOUND CHIME
-// ===============================
-// Generated in-browser with the Web Audio API — no sound files to host.
-let audioCtx = null;
-function getAudioCtx() {
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  return audioCtx;
-}
-
-function toneRamp(ctx, startFreq, endFreq, startTime, duration, type, peakGain) {
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(startFreq, startTime);
-  osc.frequency.linearRampToValueAtTime(endFreq, startTime + duration * 0.8);
-  gain.gain.setValueAtTime(0, startTime);
-  gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(startTime);
-  osc.stop(startTime + duration + 0.05);
-}
-
-function tone(ctx, freq, startTime, duration, type, peakGain) {
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, startTime);
-  gain.gain.setValueAtTime(0, startTime);
-  gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.015);
-  gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(startTime);
-  osc.stop(startTime + duration + 0.05);
-}
-
-function playTokenFoundChime() {
-  try {
-    const ctx = getAudioCtx();
-    if (ctx.state === 'suspended') ctx.resume();
-    const now = ctx.currentTime;
-    toneRamp(ctx, 659.25, 830.6, now, 0.45, 'sine', 0.22);
-    tone(ctx, 1318.5, now, 0.3, 'sine', 0.05);
-  } catch (e) {
-    // Web Audio unavailable or blocked — fail silently, never block the lookup flow
-  }
-}
-
 function showResolvedJob(data) {
   document.getElementById('rClient').textContent = data.client;
   document.getElementById('rStudent').textContent = data.student;
@@ -798,7 +768,6 @@ function lookupPortalToken() {
         ensureClassInMasterData(data, token);
         applyTokenMatch(data);
         showResolvedJob(data);
-        playTokenFoundChime();
         setTokenStatus('Found it! Please confirm the class info below looks right.', 'var(--accent)');
       } else if (data.ambiguous) {
         setTokenStatus('This token matches more than one class in our system. Please enter the class details manually below.', 'var(--error)');
@@ -1293,7 +1262,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     document.querySelectorAll('.issue-block textarea').forEach(ta => ta.classList.add('hidden'));
     document.querySelectorAll('.issue-block input[type="checkbox"]').forEach(cb => cb.checked = false);
-    document.querySelectorAll('#outcomeButtons button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('#outcomeButtons button').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
 
     el.outcome.value = '';
     el.submitBtn.disabled = false;
